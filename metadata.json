@@ -1,0 +1,6 @@
+{
+  "name": "AuraWalls",
+  "description": "Fast, native HD wallpaper and brand logo gallery with multi-source search, smooth infinite scrolling, local favorites, downloads, and direct wallpaper apply.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
