@@ -121,11 +121,8 @@ fun ExploreScreen(
         OrientationFilter.ALL -> 3f / 4f
     }
 
-    val topSlice = remember(uiState.wallpapers) {
-        if (uiState.wallpapers.size > 8) uiState.wallpapers.subList(0, 8) else uiState.wallpapers
-    }
-    val remainingSlice = remember(uiState.wallpapers) {
-        if (uiState.wallpapers.size > 8) uiState.wallpapers.subList(8, uiState.wallpapers.size) else emptyList()
+    val chunkedWallpapers = remember(uiState.wallpapers) {
+        uiState.wallpapers.chunked(com.example.data.model.AuraWallsConfig.BANNER_INTERVAL_ITEMS)
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -431,52 +428,38 @@ fun ExploreScreen(
                         )
                     }
                 } else {
-                    itemsIndexed(
-                        items = topSlice,
-                        key = { _, item -> item.id },
-                        contentType = { _, item -> if (item.isLogo) "logo" else "photo" }
-                    ) { index, item ->
-                        WallpaperCard(
-                            item = item,
-                            aspectRatio = cardAspectRatio,
-                            isSaved = item.id in savedIds,
-                            isDownloaded = item.id in downloadedIds,
-                            downloadProgress = uiState.activeDownloads[item.id],
-                            onCardClick = { onCardClick(index) },
-                            onToggleSave = { onToggleSave(item) },
-                            onDownloadClick = { onDownloadClick(item) }
-                        )
-                    }
-
-                    // Native Google AdMob Banner Ad slot (replaces old bauval.org ad)
-                    if (uiState.wallpapers.isNotEmpty()) {
-                        item(
-                            key = "admob_banner_slot",
-                            span = { GridItemSpan(maxLineSpan) },
-                            contentType = "ad_slot"
-                        ) {
-                            AdMobBannerCard(
-                                modifier = Modifier.padding(vertical = 4.dp)
+                    chunkedWallpapers.forEachIndexed { chunkIdx, chunk ->
+                        val baseOffset = chunkIdx * com.example.data.model.AuraWallsConfig.BANNER_INTERVAL_ITEMS
+                        itemsIndexed(
+                            items = chunk,
+                            key = { _, item -> item.id },
+                            contentType = { _, item -> if (item.isLogo) "logo" else "photo" }
+                        ) { offset, item ->
+                            val globalIndex = baseOffset + offset
+                            WallpaperCard(
+                                item = item,
+                                aspectRatio = cardAspectRatio,
+                                isSaved = item.id in savedIds,
+                                isDownloaded = item.id in downloadedIds,
+                                downloadProgress = uiState.activeDownloads[item.id],
+                                onCardClick = { onCardClick(globalIndex) },
+                                onToggleSave = { onToggleSave(item) },
+                                onDownloadClick = { onDownloadClick(item) }
                             )
                         }
-                    }
 
-                    itemsIndexed(
-                        items = remainingSlice,
-                        key = { _, item -> item.id },
-                        contentType = { _, item -> if (item.isLogo) "logo" else "photo" }
-                    ) { offset, item ->
-                        val globalIndex = offset + 8
-                        WallpaperCard(
-                            item = item,
-                            aspectRatio = cardAspectRatio,
-                            isSaved = item.id in savedIds,
-                            isDownloaded = item.id in downloadedIds,
-                            downloadProgress = uiState.activeDownloads[item.id],
-                            onCardClick = { onCardClick(globalIndex) },
-                            onToggleSave = { onToggleSave(item) },
-                            onDownloadClick = { onDownloadClick(item) }
-                        )
+                        // Show one native AdMob Banner Ad after every full batch of 32 items
+                        if (chunk.size >= com.example.data.model.AuraWallsConfig.BANNER_INTERVAL_ITEMS) {
+                            item(
+                                key = "admob_banner_chunk_$chunkIdx",
+                                span = { GridItemSpan(maxLineSpan) },
+                                contentType = "ad_slot"
+                            ) {
+                                AdMobBannerCard(
+                                    modifier = Modifier.padding(vertical = 4.dp)
+                                )
+                            }
+                        }
                     }
 
                     item(

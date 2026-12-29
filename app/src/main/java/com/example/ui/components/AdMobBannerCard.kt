@@ -46,6 +46,7 @@ import com.google.android.gms.ads.LoadAdError
 @Composable
 fun AdMobBannerCard(
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
     adUnitId: String = AuraWallsConfig.ADMOB_BANNER_UNIT_ID
 ) {
     var adLoaded by remember { mutableStateOf(false) }
@@ -56,18 +57,18 @@ fun AdMobBannerCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .testTag("admob_banner_card"),
-        shape = RoundedCornerShape(16.dp),
+            .testTag(if (compact) "admob_banner_compact" else "admob_banner_card"),
+        shape = if (compact) RoundedCornerShape(0.dp) else RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = if (adLoaded) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null
+        border = if (!compact && adLoaded) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = if (adLoaded) 8.dp else 0.dp),
+                .padding(vertical = if (!compact && adLoaded) 8.dp else if (adLoaded) 2.dp else 0.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (adLoaded) {
+            if (!compact && adLoaded) {
                 Text(
                     text = "AD",
                     style = MaterialTheme.typography.labelSmall,
@@ -94,6 +95,9 @@ fun AdMobBannerCard(
                         }
                         loadAd(AdRequest.Builder().build())
                     }
+                },
+                onRelease = { adView ->
+                    adView.destroy()
                 }
             )
         }

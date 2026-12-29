@@ -411,6 +411,14 @@ class AuraWallsViewModel(
         }
     }
 
+    fun recordGlobalClick() {
+        viewModelScope.launch {
+            if (themePreferences.recordGlobalClickAndShouldShowAd()) {
+                _showInterstitialEvents.tryEmit(Unit)
+            }
+        }
+    }
+
     fun emitMessage(msg: String) {
         _messages.tryEmit(msg)
     }

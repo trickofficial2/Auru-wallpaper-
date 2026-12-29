@@ -21,13 +21,20 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import com.example.ui.components.AdMobBannerCard
+import kotlin.math.hypot
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.Explore
@@ -218,7 +225,35 @@ private fun AuraWallsRoot(
 
     val activeDownloadCount = uiState.activeDownloads.size
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                val slop = viewConfiguration.touchSlop
+                awaitPointerEventScope {
+                    var downPos: androidx.compose.ui.geometry.Offset? = null
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Final)
+                        val change = event.changes.firstOrNull() ?: continue
+                        if (change.pressed && !change.previousPressed) {
+                            downPos = change.position
+                        } else if (!change.pressed && change.previousPressed) {
+                            val start = downPos
+                            downPos = null
+                            if (start != null) {
+                                val dist = hypot(
+                                    (change.position.x - start.x).toDouble(),
+                                    (change.position.y - start.y).toDouble()
+                                )
+                                if (dist < slop) {
+                                    viewModel.recordGlobalClick()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+    ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val useRail = maxWidth >= 720.dp
 
@@ -227,13 +262,24 @@ private fun AuraWallsRoot(
                 contentWindowInsets = WindowInsets.safeDrawing,
                 snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
                 bottomBar = {
-                    if (!useRail) {
-                        AuraBottomNavBar(
-                            activeTab = uiState.activeTab,
-                            savedCount = savedItems.size,
-                            activeDownloadsCount = activeDownloadCount,
-                            totalDownloadsCount = downloadedItems.size,
-                            onSelectTab = viewModel::selectTab
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                    ) {
+                        if (!useRail) {
+                            AuraBottomNavBar(
+                                activeTab = uiState.activeTab,
+                                savedCount = savedItems.size,
+                                activeDownloadsCount = activeDownloadCount,
+                                totalDownloadsCount = downloadedItems.size,
+                                onSelectTab = viewModel::selectTab
+                            )
+                        }
+                        // Sticky AdMob Banner anchored at the very bottom of the app
+                        AdMobBannerCard(
+                            compact = true,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
@@ -381,7 +427,8 @@ private fun AuraBottomNavBar(
 ) {
     NavigationBar(
         containerColor = MaterialTheme.colorScheme.surface,
-        tonalElevation = 4.dp
+        tonalElevation = 4.dp,
+        windowInsets = WindowInsets(0, 0, 0, 0)
     ) {
         AppTab.entries.forEach { tab ->
             val selected = activeTab == tab

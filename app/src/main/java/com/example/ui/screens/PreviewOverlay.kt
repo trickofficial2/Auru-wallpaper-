@@ -50,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,6 +76,7 @@ import coil.request.ImageRequest
 import com.example.data.model.DownloadProgress
 import com.example.data.model.WallpaperItem
 import com.example.data.model.WallpaperTarget
+import com.example.ui.components.AdMobBannerCard
 import kotlinx.coroutines.flow.distinctUntilChanged
 import java.io.File
 
@@ -187,6 +189,14 @@ fun PreviewOverlay(
                         )
                     }
                 }
+            }
+
+            // Top Banner Ad shown above every viewed image
+            key(currentItem.id) {
+                AdMobBannerCard(
+                    compact = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             // Swipeable & Zoomable Full Preview Stage

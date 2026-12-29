@@ -125,6 +125,8 @@ object AuraWallsConfig {
     // Background Ad Frequency Rules
     const val DOWNLOADS_PER_AD = 5
     const val FREE_FAVORITES_BEFORE_AD = 10
+    const val BANNER_INTERVAL_ITEMS = 32
+    const val GLOBAL_CLICKS_PER_AD = 40
 
     // Official Community & More Apps Links
     const val COMMUNITY_URL = "https://t.me/UniOrbit"

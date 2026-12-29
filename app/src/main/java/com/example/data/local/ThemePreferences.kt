@@ -22,6 +22,7 @@ class ThemePreferences(private val context: Context) {
     // Persistent background AdMob counters
     private val keyDownloadCount = intPreferencesKey("ad_download_count")
     private val keyFavoritesSinceAd = intPreferencesKey("ad_favorites_since_last")
+    private val keyGlobalClickCount = intPreferencesKey("ad_global_click_count")
 
     val themePreference: Flow<Boolean?> = context.settingsDataStore.data.map { prefs ->
         if (prefs[keyHasSetTheme] == true) prefs[keyDarkMode] else null
@@ -73,6 +74,21 @@ class ThemePreferences(private val context: Context) {
                 prefs[keyFavoritesSinceAd] = next
                 shouldShow = false
             }
+        }
+        return shouldShow
+    }
+
+    /**
+     * Increments the global tap/click counter across the entire app.
+     * Returns true every 40th tap (40, 80, 120, ...) to trigger an interstitial ad.
+     */
+    suspend fun recordGlobalClickAndShouldShowAd(): Boolean {
+        var shouldShow = false
+        context.settingsDataStore.edit { prefs ->
+            val next = (prefs[keyGlobalClickCount] ?: 0) + 1
+            prefs[keyGlobalClickCount] = next
+            shouldShow = next >= AuraWallsConfig.GLOBAL_CLICKS_PER_AD &&
+                next % AuraWallsConfig.GLOBAL_CLICKS_PER_AD == 0
         }
         return shouldShow
     }
