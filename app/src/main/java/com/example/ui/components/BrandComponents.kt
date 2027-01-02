@@ -4,11 +4,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -41,7 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -60,18 +57,18 @@ import com.example.R
 
 @Composable
 fun AuraBrandLogo(
-    size: Dp = 40.dp,
-    cornerRadius: Dp = 12.dp,
+    size: Dp = 28.dp,
+    cornerRadius: Dp = 7.dp,
     modifier: Modifier = Modifier
 ) {
     val previewPainter = if (LocalInspectionMode.current) {
-        painterResource(R.drawable.img_aurawalls_icon_1798528266368)
+        painterResource(R.drawable.ic_pixelle_app_logo)
     } else {
         null
     }
 
     AsyncImage(
-        model = R.drawable.img_aurawalls_icon_1798528266368,
+        model = R.drawable.ic_pixelle_app_logo,
         contentDescription = stringResource(R.string.app_name),
         placeholder = previewPainter,
         error = previewPainter,
@@ -82,84 +79,69 @@ fun AuraBrandLogo(
     )
 }
 
+/**
+ * Clean splash overlay showcasing the user's background-removed transparent logo directly
+ * on the app background (strictly NO App Open Ad).
+ */
 @Composable
 fun AuraSplashOverlay(
     modifier: Modifier = Modifier
 ) {
-    val scale = remember { Animatable(0.76f) }
     val alpha = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
-        scale.animateTo(
-            targetValue = 1f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessLow
-            )
-        )
-    }
-    LaunchedEffect(Unit) {
         alpha.animateTo(
             targetValue = 1f,
-            animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing)
+            animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing)
         )
     }
 
-    val primary = MaterialTheme.colorScheme.primary
-    val secondary = MaterialTheme.colorScheme.secondary
-    val background = MaterialTheme.colorScheme.background
+    val previewSplashPainter = if (LocalInspectionMode.current) {
+        painterResource(R.drawable.img_pixelle_splash_logo)
+    } else {
+        null
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        background,
-                        primary.copy(alpha = 0.08f),
-                        background
-                    )
-                )
-            ),
+            .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.Center
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
-                .scale(scale.value)
                 .alpha(alpha.value)
-                .padding(32.dp)
+                .padding(24.dp)
         ) {
-            Surface(
-                shape = RoundedCornerShape(30.dp),
-                shadowElevation = 18.dp,
-                color = Color(0xFF184FD0)
-            ) {
-                AuraBrandLogo(
-                    size = 116.dp,
-                    cornerRadius = 30.dp
-                )
-            }
-            Spacer(modifier = Modifier.height(22.dp))
+            AsyncImage(
+                model = R.drawable.img_pixelle_splash_logo,
+                contentDescription = stringResource(R.string.app_name),
+                placeholder = previewSplashPainter,
+                error = previewSplashPainter,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(132.dp)
+            )
+            Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.displaySmall,
+                style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(3.dp))
             Text(
                 text = stringResource(R.string.app_tagline),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(modifier = Modifier.height(26.dp))
+            Spacer(modifier = Modifier.height(20.dp))
             LinearProgressIndicator(
                 modifier = Modifier
-                    .width(120.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(4.dp)),
-                color = primary,
-                trackColor = secondary.copy(alpha = 0.18f),
+                    .width(96.dp)
+                    .height(2.5.dp)
+                    .clip(RoundedCornerShape(2.dp)),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 strokeCap = StrokeCap.Round
             )
         }
@@ -168,15 +150,15 @@ fun AuraSplashOverlay(
 
 @Composable
 fun ShimmerSkeletonCard(
-    aspectRatio: Float = 0.72f,
+    aspectRatio: Float = 0.68f,
     modifier: Modifier = Modifier
 ) {
     val transition = rememberInfiniteTransition(label = "skeleton_shimmer")
     val shift by transition.animateFloat(
-        initialValue = -400f,
-        targetValue = 900f,
+        initialValue = -320f,
+        targetValue = 720f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1150, easing = LinearEasing),
+            animation = tween(durationMillis = 1050, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "shimmer_shift"
@@ -188,14 +170,14 @@ fun ShimmerSkeletonCard(
     val brush = Brush.linearGradient(
         colors = listOf(base, highlight, base),
         start = Offset(shift, 0f),
-        end = Offset(shift + 320f, 240f)
+        end = Offset(shift + 240f, 180f)
     )
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .aspectRatio(aspectRatio)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(10.dp))
             .background(brush)
     )
 }
@@ -211,39 +193,39 @@ fun EmptyStateView(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 40.dp),
+                .padding(horizontal = 20.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Box(
                 modifier = Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(30.dp)
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp)
                 )
             }
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
@@ -251,12 +233,13 @@ fun EmptyStateView(
                 textAlign = TextAlign.Center
             )
             if (actionLabel != null && onActionClick != null) {
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(14.dp))
                 Button(
                     onClick = onActionClick,
-                    shape = RoundedCornerShape(50),
+                    shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
                     ),
                     modifier = Modifier
                         .height(48.dp)

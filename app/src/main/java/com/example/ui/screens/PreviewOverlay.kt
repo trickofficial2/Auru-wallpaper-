@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -18,26 +17,24 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.BrokenImage
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,11 +44,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -76,10 +75,14 @@ import coil.request.ImageRequest
 import com.example.data.model.DownloadProgress
 import com.example.data.model.WallpaperItem
 import com.example.data.model.WallpaperTarget
-import com.example.ui.components.AdMobBannerCard
 import kotlinx.coroutines.flow.distinctUntilChanged
 import java.io.File
 
+/**
+ * Clean, authentic dark full-screen Wallpaper Preview viewer.
+ * Renders BELOW the persistent top AdMob Banner in MainActivity so the banner
+ * NEVER disappears or gets destroyed when opening or swiping wallpapers.
+ */
 @Composable
 fun PreviewOverlay(
     items: List<WallpaperItem>,
@@ -96,7 +99,6 @@ fun PreviewOverlay(
     onSaveToGallery: (WallpaperItem) -> Unit,
     onApplyWallpaper: (WallpaperItem, WallpaperTarget) -> Unit,
     onShare: (WallpaperItem) -> Unit,
-    onOpenUrl: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (items.isEmpty()) return
@@ -121,351 +123,190 @@ fun PreviewOverlay(
     val isSavingGallery = currentItem.id in savingToGalleryIds
     val isApplying = applyingWallpaperId == currentItem.id
 
+    val topScrim = remember {
+        Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.65f), Color.Transparent))
+    }
+    val bottomScrim = remember {
+        Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.88f)))
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(Color(0xFF09090B))
             .testTag("preview_overlay")
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            // Top bar with Close and counter
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+        // Full-bleed swipeable & zoomable photo stage
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize()
+        ) { page ->
+            ZoomableWallpaperPage(item = items[page])
+        }
+
+        // Minimal translucent top bar
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .background(topScrim)
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier.testTag("preview_close_button")
             ) {
-                IconButton(
-                    onClick = onClose,
-                    modifier = Modifier.testTag("preview_close_button")
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surface)
-                            .padding(8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = "Close preview",
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
-                    Text(
-                        text = "${pagerState.currentPage + 1} / ${items.size}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                    )
-                }
-
-                IconButton(
-                    onClick = { onShare(currentItem) },
-                    modifier = Modifier.testTag("preview_share_icon")
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surface),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Share,
-                            contentDescription = "Share wallpaper",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            }
-
-            // Top Banner Ad shown above every viewed image
-            key(currentItem.id) {
-                AdMobBannerCard(
-                    compact = true,
-                    modifier = Modifier.fillMaxWidth()
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Back",
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp)
                 )
             }
 
-            // Swipeable & Zoomable Full Preview Stage
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-            ) { page ->
-                val pageItem = items[page]
-                ZoomableWallpaperPage(item = pageItem)
+            Text(
+                text = "${pagerState.currentPage + 1} / ${items.size}",
+                style = MaterialTheme.typography.labelLarge,
+                color = Color.White.copy(alpha = 0.92f)
+            )
+
+            IconButton(
+                onClick = { onShare(currentItem) },
+                modifier = Modifier.testTag("preview_share_icon")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Share,
+                    contentDescription = "Share wallpaper",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+
+        // Clean minimal bottom dock with info + 4 crisp actions
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(bottomScrim)
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = currentItem.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${currentItem.dimensionsText} • ${currentItem.author} • ${currentItem.source}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.72f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
 
-            // Crisp Bottom Info & Action Sheet (all old bonus pack links removed)
-            Surface(
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                shadowElevation = 10.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 18.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+            // Live percentage progress bar during active Download / Save to Gallery
+            if (downloadProgress != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = currentItem.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "${currentItem.author} • ${currentItem.source}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = MaterialTheme.colorScheme.primaryContainer
-                        ) {
-                            Text(
-                                text = if (isDownloaded) "Offline" else currentItem.badgeLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                            )
-                        }
-                    }
-
-                    // Compact Metadata Pills
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        MetaPill(
-                            label = "Size",
-                            value = currentItem.dimensionsText,
-                            modifier = Modifier.weight(1f)
+                        Text(
+                            text = if (isSavingGallery) "Saving to Gallery…" else "Downloading…",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.85f)
                         )
-                        MetaPill(
-                            label = "Format",
-                            value = currentItem.orientationLabel,
-                            modifier = Modifier.weight(1f)
+                        Text(
+                            text = downloadProgress.percent?.let { "$it%" } ?: "…",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFF2DD4BF)
                         )
                     }
-
-                    // Live download progress bar right inside Preview
-                    if (isDownloading && downloadProgress != null) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = "Downloading offline...",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = if (downloadProgress.percent != null) "${downloadProgress.percent}%" else "...",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            if (downloadProgress.percent != null) {
-                                LinearProgressIndicator(
-                                    progress = { (downloadProgress.percent / 100f).coerceIn(0f, 1f) },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(6.dp)),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    trackColor = MaterialTheme.colorScheme.primaryContainer,
-                                    strokeCap = StrokeCap.Round
-                                )
-                            } else {
-                                LinearProgressIndicator(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(6.dp)),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    trackColor = MaterialTheme.colorScheme.primaryContainer,
-                                    strokeCap = StrokeCap.Round
-                                )
-                            }
-                        }
-                    }
-
-                    // Save + Open Original row
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = { onToggleSave(currentItem) },
-                            shape = RoundedCornerShape(50),
-                            border = BorderStroke(
-                                1.dp,
-                                if (isSaved) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline
-                            ),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = if (isSaved) MaterialTheme.colorScheme.tertiaryContainer else Color.Transparent,
-                                contentColor = if (isSaved) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface
-                            ),
+                    if (downloadProgress.percent != null) {
+                        LinearProgressIndicator(
+                            progress = { (downloadProgress.percent / 100f).coerceIn(0f, 1f) },
                             modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .testTag("preview_save_button")
-                        ) {
-                            Icon(
-                                imageVector = if (isSaved) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = if (isSaved) "Saved" else "Save")
-                        }
-
-                        OutlinedButton(
-                            onClick = { onOpenUrl(currentItem.downloadUrl) },
-                            shape = RoundedCornerShape(50),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(3.dp)),
+                            color = Color(0xFF2DD4BF),
+                            trackColor = Color.White.copy(alpha = 0.2f),
+                            strokeCap = StrokeCap.Round
+                        )
+                    } else {
+                        LinearProgressIndicator(
                             modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .testTag("preview_open_original")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                                contentDescription = null,
-                                modifier = Modifier.size(17.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = "Original", maxLines = 1)
-                        }
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(3.dp)),
+                            color = Color(0xFF2DD4BF),
+                            trackColor = Color.White.copy(alpha = 0.2f),
+                            strokeCap = StrokeCap.Round
+                        )
                     }
+                }
+            }
 
-                    // Primary Actions: Download / Save to Gallery + Set Wallpaper
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        if (isDownloaded) {
-                            Button(
-                                onClick = { onSaveToGallery(currentItem) },
-                                enabled = !isSavingGallery,
-                                shape = RoundedCornerShape(50),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(50.dp)
-                                    .testTag("preview_gallery_button")
-                            ) {
-                                if (isSavingGallery) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 2.dp,
-                                        color = MaterialTheme.colorScheme.onPrimary
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Rounded.PhotoLibrary,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(text = if (isSavingGallery) "Saving..." else "To Gallery", maxLines = 1)
-                            }
-                        } else {
-                            Button(
-                                onClick = { onDownload(currentItem) },
-                                enabled = !isDownloading,
-                                shape = RoundedCornerShape(50),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(50.dp)
-                                    .testTag("preview_download_button")
-                            ) {
-                                if (isDownloading) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 2.dp,
-                                        color = MaterialTheme.colorScheme.onPrimary
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Download,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (isDownloading) {
-                                        if (downloadProgress?.percent != null) "${downloadProgress.percent}%" else "Saving..."
-                                    } else {
-                                        "Download"
-                                    },
-                                    maxLines = 1
-                                )
-                            }
-                        }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PreviewDockAction(
+                    icon = if (isSaved) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
+                    label = if (isSaved) "Saved" else "Save",
+                    tint = if (isSaved) Color(0xFFFF5A5F) else Color.White,
+                    enabled = true,
+                    testTag = "preview_save_button",
+                    onClick = { onToggleSave(currentItem) },
+                    modifier = Modifier.weight(1f)
+                )
 
-                        if (!currentItem.isLogo) {
-                            Button(
-                                onClick = { showApplyDialog = true },
-                                enabled = !isApplying,
-                                shape = RoundedCornerShape(50),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.secondary
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(50.dp)
-                                    .testTag("preview_apply_button")
-                            ) {
-                                if (isApplying) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 2.dp,
-                                        color = MaterialTheme.colorScheme.onSecondary
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Wallpaper,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(text = if (isApplying) "Applying..." else "Set")
-                            }
-                        }
-                    }
+                PreviewDockAction(
+                    icon = if (isDownloaded) Icons.Rounded.Check else Icons.Rounded.Download,
+                    label = when {
+                        isDownloading && !isSavingGallery -> downloadProgress?.percent?.let { "$it%" } ?: "…"
+                        isDownloaded -> "Offline"
+                        else -> "Download"
+                    },
+                    tint = if (isDownloaded) Color(0xFF2DD4BF) else Color.White,
+                    enabled = !isDownloading,
+                    isBusy = isDownloading && !isSavingGallery,
+                    testTag = "preview_download_button",
+                    onClick = { onDownload(currentItem) },
+                    modifier = Modifier.weight(1f)
+                )
+
+                PreviewDockAction(
+                    icon = Icons.Rounded.PhotoLibrary,
+                    label = if (isSavingGallery) "Saving…" else "Save to Gallery",
+                    tint = Color.White,
+                    enabled = !isSavingGallery && !isDownloading,
+                    isBusy = isSavingGallery,
+                    testTag = "preview_gallery_button",
+                    onClick = { onSaveToGallery(currentItem) },
+                    modifier = Modifier.weight(1.3f)
+                )
+
+                if (!currentItem.isLogo) {
+                    PreviewDockAction(
+                        icon = Icons.Rounded.Wallpaper,
+                        label = if (isApplying) "Setting…" else "Set",
+                        tint = Color.White,
+                        enabled = !isApplying,
+                        isBusy = isApplying,
+                        testTag = "preview_apply_button",
+                        onClick = { showApplyDialog = true },
+                        modifier = Modifier.weight(0.95f)
+                    )
                 }
             }
         }
@@ -475,13 +316,13 @@ fun PreviewOverlay(
                 onDismissRequest = { showApplyDialog = false },
                 title = {
                     Text(
-                        text = "Apply Wallpaper",
+                        text = "Set Wallpaper",
                         style = MaterialTheme.typography.titleLarge
                     )
                 },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ApplyTargetOption(
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PreviewApplyRow(
                             label = WallpaperTarget.HOME.label,
                             icon = Icons.Rounded.Smartphone,
                             onClick = {
@@ -489,7 +330,7 @@ fun PreviewOverlay(
                                 onApplyWallpaper(currentItem, WallpaperTarget.HOME)
                             }
                         )
-                        ApplyTargetOption(
+                        PreviewApplyRow(
                             label = WallpaperTarget.LOCK.label,
                             icon = Icons.Rounded.Lock,
                             onClick = {
@@ -497,7 +338,7 @@ fun PreviewOverlay(
                                 onApplyWallpaper(currentItem, WallpaperTarget.LOCK)
                             }
                         )
-                        ApplyTargetOption(
+                        PreviewApplyRow(
                             label = WallpaperTarget.BOTH.label,
                             icon = Icons.Rounded.Wallpaper,
                             onClick = {
@@ -519,41 +360,96 @@ fun PreviewOverlay(
 }
 
 @Composable
+private fun PreviewDockAction(
+    icon: ImageVector,
+    label: String,
+    tint: Color,
+    enabled: Boolean,
+    testTag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    isBusy: Boolean = false
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 8.dp, horizontal = 4.dp)
+            .testTag(testTag)
+    ) {
+        if (isBusy) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(19.dp),
+                strokeWidth = 2.dp,
+                color = Color(0xFF2DD4BF)
+            )
+        } else {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = if (enabled) tint else tint.copy(alpha = 0.5f),
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (enabled) Color.White.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.5f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
 private fun ZoomableWallpaperPage(item: WallpaperItem) {
     val context = LocalContext.current
     var scale by remember(item.id) { mutableFloatStateOf(1f) }
     var offset by remember(item.id) { mutableStateOf(Offset.Zero) }
 
-    val transformState = rememberTransformableState { zoomChange, panChange, _ ->
+    val transformState = rememberTransformableState { _, zoomChange, panChange, _ ->
         val nextScale = (scale * zoomChange).coerceIn(1f, 3.5f)
         scale = nextScale
-        offset = if (nextScale > 1f) {
-            offset + panChange
+        offset = if (nextScale > 1f) offset + panChange else Offset.Zero
+    }
+
+    val candidateSources: List<Any> = remember(item.localPath, item.previewUrl, item.thumbUrl, item.downloadUrl) {
+        val local = item.localPath?.let { File(it) }
+        if (local != null && local.exists()) {
+            listOf(local)
         } else {
-            Offset.Zero
+            listOf(item.previewUrl, item.thumbUrl, item.downloadUrl)
+                .filter { it.isNotBlank() }
+                .distinct()
         }
     }
 
-    val imageData: Any = remember(item.localPath, item.previewUrl) {
-        val local = item.localPath?.let { File(it) }
-        if (local != null && local.exists()) local else item.previewUrl
-    }
+    var fallbackIndex by remember(item.id, item.previewUrl) { mutableIntStateOf(0) }
+    var retryToken by remember(item.id, item.previewUrl) { mutableIntStateOf(0) }
+    val imageData: Any = candidateSources.getOrNull(fallbackIndex) ?: item.thumbUrl
 
-    val request = remember(imageData) {
+    val request = remember(imageData, retryToken) {
         ImageRequest.Builder(context)
             .data(imageData)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .diskCachePolicy(CachePolicy.ENABLED)
-            .crossfade(220)
+            .crossfade(180)
+            .apply {
+                if (retryToken > 0) {
+                    setParameter("retry", retryToken, memoryCacheKey = null)
+                }
+            }
             .build()
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(if (item.isLogo) Color.White else MaterialTheme.colorScheme.surfaceVariant)
+            .background(if (item.isLogo) Color.White else Color(0xFF09090B))
             .pointerInput(item.id) {
                 detectTapGestures(
                     onDoubleTap = {
@@ -566,7 +462,7 @@ private fun ZoomableWallpaperPage(item: WallpaperItem) {
                     }
                 )
             }
-            .transformable(state = transformState, enabled = scale > 1f || item.isLogo),
+            .transformable(state = transformState, enabled = scale > 1f),
         contentAlignment = Alignment.Center
     ) {
         SubcomposeAsyncImage(
@@ -576,14 +472,58 @@ private fun ZoomableWallpaperPage(item: WallpaperItem) {
             loading = {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.primary,
-                        strokeWidth = 3.dp
+                        color = Color.White.copy(alpha = 0.85f),
+                        strokeWidth = 2.5.dp,
+                        modifier = Modifier.size(28.dp)
                     )
+                }
+            },
+            onError = {
+                if (fallbackIndex < candidateSources.lastIndex) {
+                    fallbackIndex += 1
+                }
+            },
+            error = {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier.padding(24.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.BrokenImage,
+                        contentDescription = "Preview unavailable",
+                        tint = Color.White.copy(alpha = 0.65f),
+                        modifier = Modifier.size(36.dp)
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Unable to load preview",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = Color.White
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = {
+                            fallbackIndex = 0
+                            retryToken += 1
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.height(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Retry", color = Color.White)
+                    }
                 }
             },
             modifier = Modifier
                 .fillMaxSize()
-                .padding(if (item.isLogo) 24.dp else 0.dp)
+                .padding(if (item.isLogo) 28.dp else 0.dp)
                 .graphicsLayer(
                     scaleX = scale,
                     scaleY = scale,
@@ -595,60 +535,31 @@ private fun ZoomableWallpaperPage(item: WallpaperItem) {
 }
 
 @Composable
-private fun MetaPill(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.background,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Text(
-                text = label.uppercase(),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
-private fun ApplyTargetOption(
+private fun PreviewApplyRow(
     label: String,
     icon: ImageVector,
     onClick: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 14.dp),
+                .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(18.dp)
             )
             Text(
                 text = label,

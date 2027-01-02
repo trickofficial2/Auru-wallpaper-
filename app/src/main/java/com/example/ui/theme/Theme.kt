@@ -10,19 +10,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-private val AuraLightColorScheme = lightColorScheme(
-    primary = AuraBlue,
+private val PixelleLightColorScheme = lightColorScheme(
+    primary = PixelleInkLight,
     onPrimary = Color.White,
-    primaryContainer = AuraBlueSoft,
-    onPrimaryContainer = AuraBlueDark,
-    secondary = AuraSky,
+    primaryContainer = LightSubtle,
+    onPrimaryContainer = PixelleInkLight,
+    secondary = PixelleAccent,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE0F2FE),
-    onSecondaryContainer = Color(0xFF0369A1),
-    tertiary = AuraDanger,
+    secondaryContainer = PixelleAccentSoft,
+    onSecondaryContainer = PixelleAccent,
+    tertiary = PixelleHeart,
     onTertiary = Color.White,
-    tertiaryContainer = AuraDangerSoft,
-    onTertiaryContainer = AuraDanger,
+    tertiaryContainer = PixelleHeartSoft,
+    onTertiaryContainer = PixelleHeart,
     background = LightPage,
     onBackground = LightTextPrimary,
     surface = LightSurface,
@@ -30,21 +30,21 @@ private val AuraLightColorScheme = lightColorScheme(
     surfaceVariant = LightSubtle,
     onSurfaceVariant = LightTextSecondary,
     outline = LightBorder,
-    outlineVariant = Color(0xFFEDF0F5)
+    outlineVariant = Color(0xFFECEEF2)
 )
 
-private val AuraDarkColorScheme = darkColorScheme(
-    primary = Color(0xFF3B82F6),
-    onPrimary = Color.White,
-    primaryContainer = AuraBlueSoftDark,
-    onPrimaryContainer = Color(0xFFBFDBFE),
-    secondary = AuraSkyBright,
-    onSecondary = Color(0xFF082F49),
-    secondaryContainer = Color(0xFF0C4A6E),
-    onSecondaryContainer = Color(0xFFBAE6FD),
-    tertiary = AuraDangerDark,
+private val PixelleDarkColorScheme = darkColorScheme(
+    primary = PixelleInkDark,
+    onPrimary = Color(0xFF09090B),
+    primaryContainer = DarkSubtle,
+    onPrimaryContainer = PixelleInkDark,
+    secondary = PixelleAccentDark,
+    onSecondary = Color(0xFF042F2E),
+    secondaryContainer = PixelleAccentSoftDark,
+    onSecondaryContainer = Color(0xFF99F6E4),
+    tertiary = PixelleHeartDark,
     onTertiary = Color(0xFF450A0A),
-    tertiaryContainer = AuraDangerSoftDark,
+    tertiaryContainer = PixelleHeartSoftDark,
     onTertiaryContainer = Color(0xFFFECACA),
     background = DarkPage,
     onBackground = DarkTextPrimary,
@@ -53,14 +53,14 @@ private val AuraDarkColorScheme = darkColorScheme(
     surfaceVariant = DarkSubtle,
     onSurfaceVariant = DarkTextSecondary,
     outline = DarkBorder,
-    outlineVariant = Color(0xFF1E293B)
+    outlineVariant = Color(0xFF1F2228)
 )
 
-val AuraShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(26.dp)
+val PixelleShapes = Shapes(
+    small = RoundedCornerShape(6.dp),
+    medium = RoundedCornerShape(10.dp),
+    large = RoundedCornerShape(12.dp),
+    extraLarge = RoundedCornerShape(16.dp)
 )
 
 @Composable
@@ -68,11 +68,11 @@ fun AuraWallsTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) AuraDarkColorScheme else AuraLightColorScheme
+    val colorScheme = if (darkTheme) PixelleDarkColorScheme else PixelleLightColorScheme
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = AuraTypography,
-        shapes = AuraShapes,
+        typography = PixelleTypography,
+        shapes = PixelleShapes,
         content = content
     )
 }

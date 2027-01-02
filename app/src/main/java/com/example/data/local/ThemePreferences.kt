@@ -18,22 +18,15 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
 class ThemePreferences(private val context: Context) {
     private val keyDarkMode = booleanPreferencesKey("dark_mode_enabled")
     private val keyHasSetTheme = booleanPreferencesKey("has_set_theme")
+    private val keyLaunchCycle = intPreferencesKey("feed_launch_cycle")
 
-    // Persistent background AdMob counters
+    // Persistent background AdMob counters (preserved from existing app)
     private val keyDownloadCount = intPreferencesKey("ad_download_count")
     private val keyFavoritesSinceAd = intPreferencesKey("ad_favorites_since_last")
     private val keyGlobalClickCount = intPreferencesKey("ad_global_click_count")
 
     val themePreference: Flow<Boolean?> = context.settingsDataStore.data.map { prefs ->
         if (prefs[keyHasSetTheme] == true) prefs[keyDarkMode] else null
-    }
-
-    val downloadCount: Flow<Int> = context.settingsDataStore.data.map { prefs ->
-        prefs[keyDownloadCount] ?: 0
-    }
-
-    val favoritesSinceAd: Flow<Int> = context.settingsDataStore.data.map { prefs ->
-        prefs[keyFavoritesSinceAd] ?: 0
     }
 
     suspend fun setDarkMode(enabled: Boolean) {
@@ -44,9 +37,18 @@ class ThemePreferences(private val context: Context) {
     }
 
     /**
-     * Increments the background download counter and returns true every 5th download
-     * (5, 10, 15, ...) to trigger a single interstitial ad.
+     * Increments launch rotation index on every cold start so reopening the app
+     * always pulls fresh API pages & query pools instead of repeating old wallpapers.
      */
+    suspend fun incrementAndGetLaunchCycle(): Int {
+        var nextCycle = 1
+        context.settingsDataStore.edit { prefs ->
+            nextCycle = ((prefs[keyLaunchCycle] ?: 0) + 1).mod(10_000)
+            prefs[keyLaunchCycle] = nextCycle
+        }
+        return nextCycle
+    }
+
     suspend fun recordDownloadAndShouldShowAd(): Boolean {
         var shouldShow = false
         context.settingsDataStore.edit { prefs ->
@@ -58,11 +60,6 @@ class ThemePreferences(private val context: Context) {
         return shouldShow
     }
 
-    /**
-     * Increments the background favorite counter when adding a new favorite.
-     * Users can favorite up to 10 freely; trying to add more triggers an interstitial ad
-     * and resets the batch counter so the next 10 are free again.
-     */
     suspend fun recordFavoriteAddAndShouldShowAd(): Boolean {
         var shouldShow = false
         context.settingsDataStore.edit { prefs ->
@@ -78,10 +75,6 @@ class ThemePreferences(private val context: Context) {
         return shouldShow
     }
 
-    /**
-     * Increments the global tap/click counter across the entire app.
-     * Returns true every 40th tap (40, 80, 120, ...) to trigger an interstitial ad.
-     */
     suspend fun recordGlobalClickAndShouldShowAd(): Boolean {
         var shouldShow = false
         context.settingsDataStore.edit { prefs ->

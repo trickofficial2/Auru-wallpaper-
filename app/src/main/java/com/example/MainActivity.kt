@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -15,9 +16,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,26 +26,22 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import com.example.ui.components.AdMobBannerCard
-import kotlin.math.hypot
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DownloadForOffline
-import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.rounded.DownloadForOffline
-import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -53,9 +49,6 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -66,6 +59,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -80,15 +75,17 @@ import com.example.data.model.AppTab
 import com.example.data.model.DownloadedWallpaper
 import com.example.data.model.OrientationFilter
 import com.example.data.model.WallpaperCategory
+import com.example.data.model.WallpaperItem
 import com.example.ui.components.AuraSplashOverlay
+import com.example.ui.components.PersistentTopAdBanner
 import com.example.ui.screens.DownloadsScreen
 import com.example.ui.screens.ExploreScreen
-import com.example.ui.screens.MoreScreen
 import com.example.ui.screens.PreviewOverlay
 import com.example.ui.screens.SavedScreen
 import com.example.ui.theme.AuraWallsTheme
 import com.example.ui.viewmodel.AuraWallsViewModel
 import kotlinx.coroutines.delay
+import kotlin.math.hypot
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -98,7 +95,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val viewModel: AuraWallsViewModel = viewModel(
-                factory = AuraWallsViewModel.factory(container)
+                factory = AuraWallsViewModel.factory(applicationContext, container)
             )
             val darkPref by viewModel.darkThemePreference.collectAsStateWithLifecycle()
             val systemDark = isSystemInDarkTheme()
@@ -116,7 +113,7 @@ class MainActivity : ComponentActivity() {
             }
 
             AuraWallsTheme(darkTheme = isDark) {
-                AuraWallsRoot(
+                PixelleRoot(
                     viewModel = viewModel,
                     isDarkTheme = isDark,
                     onExitApp = { finish() }
@@ -127,7 +124,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun AuraWallsRoot(
+private fun PixelleRoot(
     viewModel: AuraWallsViewModel,
     isDarkTheme: Boolean,
     onExitApp: () -> Unit
@@ -140,26 +137,31 @@ private fun AuraWallsRoot(
     val downloadedItems by viewModel.downloadedItems.collectAsStateWithLifecycle()
     val downloadedIds by viewModel.downloadedIds.collectAsStateWithLifecycle()
 
-    val snackbarHostState = remember { SnackbarHostState() }
     var showSplash by remember { mutableStateOf(true) }
     var lastBackPressMs by remember { mutableLongStateOf(0L) }
-    var pendingGalleryExport by remember { mutableStateOf<DownloadedWallpaper?>(null) }
+    var pendingOfflineGallery by remember { mutableStateOf<DownloadedWallpaper?>(null) }
+    var pendingItemGallery by remember { mutableStateOf<WallpaperItem?>(null) }
 
     val pressBackMsg = stringResource(R.string.press_back_again_exit)
 
     val storagePermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        val pending = pendingGalleryExport
-        pendingGalleryExport = null
-        if (granted && pending != null) {
-            viewModel.saveOfflineToGallery(pending)
+        val pendingOff = pendingOfflineGallery
+        val pendingItem = pendingItemGallery
+        pendingOfflineGallery = null
+        pendingItemGallery = null
+        if (granted) {
+            when {
+                pendingOff != null -> viewModel.saveOfflineToGallery(pendingOff)
+                pendingItem != null -> viewModel.saveItemToGallery(pendingItem)
+            }
         } else {
-            viewModel.emitMessage("Storage permission is needed to save to Gallery")
+            viewModel.showToast("Storage permission needed to save to Gallery")
         }
     }
 
-    val requestSaveToGallery: (DownloadedWallpaper) -> Unit = { downloaded ->
+    val requestSaveOfflineToGallery: (DownloadedWallpaper) -> Unit = { downloaded ->
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
             val granted = ContextCompat.checkSelfPermission(
                 context,
@@ -168,7 +170,7 @@ private fun AuraWallsRoot(
             if (granted) {
                 viewModel.saveOfflineToGallery(downloaded)
             } else {
-                pendingGalleryExport = downloaded
+                pendingOfflineGallery = downloaded
                 storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
             }
         } else {
@@ -176,32 +178,48 @@ private fun AuraWallsRoot(
         }
     }
 
-    // Brief polished splash reveal (strictly NO App Open Ad!)
-    LaunchedEffect(Unit) {
-        delay(1000)
-        showSplash = false
-    }
-
-    // Observe transient messages from ViewModel
-    LaunchedEffect(viewModel) {
-        viewModel.messages.collect { message ->
-            snackbarHostState.currentSnackbarData?.dismiss()
-            snackbarHostState.showSnackbar(message)
+    val requestSaveItemToGallery: (WallpaperItem) -> Unit = { item ->
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
+            ) == PackageManager.PERMISSION_GRANTED
+            if (granted) {
+                viewModel.saveItemToGallery(item)
+            } else {
+                pendingItemGallery = item
+                storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            }
+        } else {
+            viewModel.saveItemToGallery(item)
         }
     }
 
-    // Observe AdMob interstitial triggers from persistent background counters (every 5 downloads, >10 favorites)
+    // Brief clean splash reveal (strictly NO App Open Ad!)
+    LaunchedEffect(Unit) {
+        delay(850)
+        showSplash = false
+    }
+
+    // Real Android Toast feedback strictly after completion or failure
+    LaunchedEffect(viewModel) {
+        viewModel.toastEvents.collect { message ->
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // Observe AdMob interstitial triggers (every 5 downloads, >10 favorites, every 40 taps)
     LaunchedEffect(viewModel) {
         viewModel.showInterstitialEvents.collect {
             AdMobManager.showInterstitialIfReady(activity, context)
         }
     }
 
-    // Double-Back-to-Exit (strictly NO Exit Ad!)
+    // Double-back-to-exit (strictly NO Exit Ad!)
     BackHandler(enabled = uiState.previewIndex == null) {
         when {
-            uiState.activeTab != AppTab.EXPLORE -> {
-                viewModel.selectTab(AppTab.EXPLORE)
+            uiState.activeTab != AppTab.HOME -> {
+                viewModel.selectTab(AppTab.HOME)
             }
 
             uiState.query.isNotBlank() ||
@@ -217,7 +235,7 @@ private fun AuraWallsRoot(
                     onExitApp()
                 } else {
                     lastBackPressMs = now
-                    viewModel.emitMessage(pressBackMsg)
+                    viewModel.showToast(pressBackMsg)
                 }
             }
         }
@@ -228,6 +246,7 @@ private fun AuraWallsRoot(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .pointerInput(Unit) {
                 val slop = viewConfiguration.touchSlop
                 awaitPointerEventScope {
@@ -254,159 +273,167 @@ private fun AuraWallsRoot(
                 }
             }
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val useRail = maxWidth >= 720.dp
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+        ) {
+            // Single persistent top-anchored AdMob Banner shared across Home, Saved, Download, AND Preview!
+            // Never destroyed or hidden during tab navigation or wallpaper previews.
+            PersistentTopAdBanner(
+                modifier = Modifier.fillMaxWidth()
+            )
 
-            Scaffold(
-                containerColor = MaterialTheme.colorScheme.background,
-                contentWindowInsets = WindowInsets.safeDrawing,
-                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-                bottomBar = {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                    ) {
-                        if (!useRail) {
-                            AuraBottomNavBar(
-                                activeTab = uiState.activeTab,
-                                savedCount = savedItems.size,
-                                activeDownloadsCount = activeDownloadCount,
-                                totalDownloadsCount = downloadedItems.size,
-                                onSelectTab = viewModel::selectTab
-                            )
-                        }
-                        // Sticky AdMob Banner anchored at the very bottom of the app
-                        AdMobBannerCard(
-                            compact = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-            ) { innerPadding ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                ) {
-                    if (useRail) {
-                        NavigationRail(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)
+            // Main content area containing tabs and Preview overlay underneath the persistent banner
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val useRail = maxWidth >= 720.dp
+
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
                         ) {
-                            AppTab.entries.forEach { tab ->
-                                val selected = uiState.activeTab == tab
-                                NavigationRailItem(
-                                    selected = selected,
-                                    onClick = { viewModel.selectTab(tab) },
-                                    icon = {
-                                        TabIcon(
-                                            tab = tab,
+                            if (useRail) {
+                                NavigationRail(
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                    modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)
+                                ) {
+                                    AppTab.entries.forEach { tab ->
+                                        val selected = uiState.activeTab == tab
+                                        NavigationRailItem(
                                             selected = selected,
-                                            savedCount = savedItems.size,
-                                            activeDownloadsCount = activeDownloadCount,
-                                            totalDownloadsCount = downloadedItems.size
+                                            onClick = { viewModel.selectTab(tab) },
+                                            icon = {
+                                                TabIcon(
+                                                    tab = tab,
+                                                    selected = selected,
+                                                    savedCount = savedItems.size,
+                                                    activeDownloadsCount = activeDownloadCount,
+                                                    totalDownloadsCount = downloadedItems.size
+                                                )
+                                            },
+                                            label = {
+                                                Text(
+                                                    text = tab.label,
+                                                    style = MaterialTheme.typography.labelMedium
+                                                )
+                                            },
+                                            modifier = Modifier.testTag("nav_tab_${tab.name.lowercase()}")
                                         )
-                                    },
-                                    label = { Text(tab.label, style = MaterialTheme.typography.labelMedium) },
-                                    modifier = Modifier.testTag("nav_tab_${tab.name.lowercase()}")
+                                    }
+                                }
+                            }
+
+                            AnimatedContent(
+                                targetState = uiState.activeTab,
+                                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                                label = "tab_content",
+                                modifier = Modifier.weight(1f)
+                            ) { tab ->
+                                when (tab) {
+                                    AppTab.HOME -> ExploreScreen(
+                                        uiState = uiState,
+                                        savedIds = savedIds,
+                                        downloadedIds = downloadedIds,
+                                        isDarkTheme = isDarkTheme,
+                                        onToggleTheme = { viewModel.toggleDarkTheme(isDarkTheme) },
+                                        onToggleSearch = viewModel::toggleSearchBar,
+                                        onSearchInputChange = viewModel::onSearchInputChange,
+                                        onSubmitSearch = viewModel::submitSearch,
+                                        onClearSearch = viewModel::clearSearch,
+                                        onSelectCategory = viewModel::selectCategory,
+                                        onSelectOrientation = viewModel::selectOrientation,
+                                        onResetFilters = viewModel::resetFilters,
+                                        onRetry = viewModel::retryFeed,
+                                        onRefresh = viewModel::refreshFeed,
+                                        onLoadMore = viewModel::loadNextPage,
+                                        onCardClick = { list, index -> viewModel.openPreview(list, index) },
+                                        onToggleSave = viewModel::toggleSave,
+                                        onDownloadClick = viewModel::downloadWallpaper,
+                                        onOpenUrl = viewModel::openExternalUrl
+                                    )
+
+                                    AppTab.SAVED -> SavedScreen(
+                                        savedItems = savedItems,
+                                        downloadedIds = downloadedIds,
+                                        activeDownloads = uiState.activeDownloads,
+                                        onCardClick = { index -> viewModel.openPreview(savedItems, index) },
+                                        onToggleSave = viewModel::toggleSave,
+                                        onDownloadClick = viewModel::downloadWallpaper,
+                                        onExploreClick = { viewModel.selectTab(AppTab.HOME) }
+                                    )
+
+                                    AppTab.DOWNLOAD -> DownloadsScreen(
+                                        activeDownloads = uiState.activeDownloads,
+                                        downloadedItems = downloadedItems,
+                                        savingToGalleryIds = uiState.savingToGalleryIds,
+                                        applyingWallpaperId = uiState.applyingWallpaperId,
+                                        onPreviewOffline = viewModel::openPreview,
+                                        onSaveToGallery = requestSaveOfflineToGallery,
+                                        onApplyWallpaper = viewModel::applyWallpaper,
+                                        onDeleteDownloaded = viewModel::deleteDownloaded,
+                                        onExploreClick = { viewModel.selectTab(AppTab.HOME) }
+                                    )
+                                }
+                            }
+                        }
+
+                        if (!useRail) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(MaterialTheme.colorScheme.surface)
+                                    .navigationBarsPadding()
+                            ) {
+                                HorizontalDivider(
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outline
+                                )
+                                PixelleBottomNavBar(
+                                    activeTab = uiState.activeTab,
+                                    savedCount = savedItems.size,
+                                    activeDownloadsCount = activeDownloadCount,
+                                    totalDownloadsCount = downloadedItems.size,
+                                    onSelectTab = viewModel::selectTab
                                 )
                             }
                         }
                     }
+                }
 
-                    AnimatedContent(
-                        targetState = uiState.activeTab,
-                        transitionSpec = { fadeIn() togetherWith fadeOut() },
-                        label = "tab_content",
-                        modifier = Modifier.weight(1f)
-                    ) { tab ->
-                        when (tab) {
-                            AppTab.EXPLORE -> ExploreScreen(
-                                uiState = uiState,
-                                savedIds = savedIds,
-                                downloadedIds = downloadedIds,
-                                isDarkTheme = isDarkTheme,
-                                onToggleTheme = { viewModel.toggleDarkTheme(isDarkTheme) },
-                                onSearchInputChange = viewModel::onSearchInputChange,
-                                onSubmitSearch = viewModel::submitSearch,
-                                onClearSearch = viewModel::clearSearch,
-                                onSelectCategory = viewModel::selectCategory,
-                                onSelectOrientation = viewModel::selectOrientation,
-                                onResetFilters = viewModel::resetFilters,
-                                onRefresh = viewModel::refreshFeed,
-                                onLoadMore = viewModel::loadNextPage,
-                                onCardClick = { index -> viewModel.openPreview(uiState.wallpapers, index) },
-                                onToggleSave = viewModel::toggleSave,
-                                onDownloadClick = viewModel::downloadWallpaper
-                            )
-
-                            AppTab.SAVED -> SavedScreen(
-                                savedItems = savedItems,
-                                downloadedIds = downloadedIds,
-                                activeDownloads = uiState.activeDownloads,
-                                onCardClick = { index -> viewModel.openPreview(savedItems, index) },
-                                onToggleSave = viewModel::toggleSave,
-                                onDownloadClick = viewModel::downloadWallpaper,
-                                onExploreClick = { viewModel.selectTab(AppTab.EXPLORE) }
-                            )
-
-                            AppTab.DOWNLOADS -> DownloadsScreen(
-                                activeDownloads = uiState.activeDownloads,
-                                downloadedItems = downloadedItems,
-                                savingToGalleryIds = uiState.savingToGalleryIds,
-                                applyingWallpaperId = uiState.applyingWallpaperId,
-                                onPreviewOffline = viewModel::openPreview,
-                                onSaveToGallery = requestSaveToGallery,
-                                onApplyWallpaper = viewModel::applyWallpaper,
-                                onDeleteDownloaded = viewModel::deleteDownloaded,
-                                onExploreClick = { viewModel.selectTab(AppTab.EXPLORE) }
-                            )
-
-                            AppTab.MORE -> MoreScreen(
-                                isDarkTheme = isDarkTheme,
-                                onToggleTheme = { viewModel.toggleDarkTheme(isDarkTheme) },
-                                onOpenUrl = viewModel::openExternalUrl
-                            )
-                        }
-                    }
+                // Preview Overlay sits inside the content Box directly BELOW the persistent top AdMob Banner
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = uiState.previewIndex != null && uiState.previewItems.isNotEmpty(),
+                    enter = fadeIn(),
+                    exit = fadeOut()
+                ) {
+                    PreviewOverlay(
+                        items = uiState.previewItems,
+                        initialIndex = uiState.previewIndex ?: 0,
+                        savedIds = savedIds,
+                        downloadedIds = downloadedIds,
+                        activeDownloads = uiState.activeDownloads,
+                        savingToGalleryIds = uiState.savingToGalleryIds,
+                        applyingWallpaperId = uiState.applyingWallpaperId,
+                        onIndexChanged = viewModel::updatePreviewIndex,
+                        onClose = viewModel::closePreview,
+                        onToggleSave = viewModel::toggleSave,
+                        onDownload = viewModel::downloadWallpaper,
+                        onSaveToGallery = requestSaveItemToGallery,
+                        onApplyWallpaper = viewModel::applyWallpaper,
+                        onShare = viewModel::shareWallpaper
+                    )
                 }
             }
         }
 
-        // Full-Screen Swipeable Preview Overlay
-        AnimatedVisibility(
-            visible = uiState.previewIndex != null && uiState.previewItems.isNotEmpty(),
-            enter = fadeIn() + slideInVertically(initialOffsetY = { it / 14 }),
-            exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 14 })
-        ) {
-            PreviewOverlay(
-                items = uiState.previewItems,
-                initialIndex = uiState.previewIndex ?: 0,
-                savedIds = savedIds,
-                downloadedIds = downloadedIds,
-                activeDownloads = uiState.activeDownloads,
-                savingToGalleryIds = uiState.savingToGalleryIds,
-                applyingWallpaperId = uiState.applyingWallpaperId,
-                onIndexChanged = viewModel::updatePreviewIndex,
-                onClose = viewModel::closePreview,
-                onToggleSave = viewModel::toggleSave,
-                onDownload = viewModel::downloadWallpaper,
-                onSaveToGallery = { item ->
-                    val existing = downloadedItems.firstOrNull { it.id == item.id }
-                    if (existing != null) {
-                        requestSaveToGallery(existing)
-                    } else {
-                        viewModel.saveItemToGalleryIfDownloaded(item.id)
-                    }
-                },
-                onApplyWallpaper = viewModel::applyWallpaper,
-                onShare = viewModel::shareWallpaper,
-                onOpenUrl = viewModel::openExternalUrl
-            )
-        }
-
-        // Animated Brand Splash Loading Overlay (no ads)
+        // Clean brand splash overlay (no ads)
         AnimatedVisibility(
             visible = showSplash,
             enter = fadeIn(),
@@ -418,7 +445,7 @@ private fun AuraWallsRoot(
 }
 
 @Composable
-private fun AuraBottomNavBar(
+private fun PixelleBottomNavBar(
     activeTab: AppTab,
     savedCount: Int,
     activeDownloadsCount: Int,
@@ -427,8 +454,9 @@ private fun AuraBottomNavBar(
 ) {
     NavigationBar(
         containerColor = MaterialTheme.colorScheme.surface,
-        tonalElevation = 4.dp,
-        windowInsets = WindowInsets(0, 0, 0, 0)
+        tonalElevation = 0.dp,
+        windowInsets = WindowInsets(0, 0, 0, 0),
+        modifier = Modifier.height(64.dp)
     ) {
         AppTab.entries.forEach { tab ->
             val selected = activeTab == tab
@@ -454,7 +482,9 @@ private fun AuraBottomNavBar(
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.primary,
                     selectedTextColor = MaterialTheme.colorScheme.primary,
-                    indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    indicatorColor = MaterialTheme.colorScheme.surfaceVariant
                 ),
                 modifier = Modifier.testTag("nav_tab_${tab.name.lowercase()}")
             )
@@ -471,15 +501,14 @@ private fun TabIcon(
     totalDownloadsCount: Int
 ) {
     val icon = when (tab) {
-        AppTab.EXPLORE -> if (selected) Icons.Rounded.Explore else Icons.Outlined.Explore
+        AppTab.HOME -> if (selected) Icons.Rounded.Home else Icons.Outlined.Home
         AppTab.SAVED -> if (selected) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder
-        AppTab.DOWNLOADS -> if (selected) Icons.Rounded.DownloadForOffline else Icons.Outlined.DownloadForOffline
-        AppTab.MORE -> if (selected) Icons.Rounded.MoreHoriz else Icons.Outlined.MoreHoriz
+        AppTab.DOWNLOAD -> if (selected) Icons.Rounded.DownloadForOffline else Icons.Outlined.DownloadForOffline
     }
 
     val badgeCount = when (tab) {
         AppTab.SAVED -> savedCount
-        AppTab.DOWNLOADS -> if (activeDownloadsCount > 0) activeDownloadsCount else totalDownloadsCount
+        AppTab.DOWNLOAD -> if (activeDownloadsCount > 0) activeDownloadsCount else totalDownloadsCount
         else -> 0
     }
 
@@ -487,7 +516,7 @@ private fun TabIcon(
         BadgedBox(
             badge = {
                 Badge(
-                    containerColor = if (tab == AppTab.DOWNLOADS && activeDownloadsCount > 0) {
+                    containerColor = if (tab == AppTab.DOWNLOAD && activeDownloadsCount > 0) {
                         MaterialTheme.colorScheme.secondary
                     } else {
                         MaterialTheme.colorScheme.primary
@@ -498,9 +527,17 @@ private fun TabIcon(
                 }
             }
         ) {
-            Icon(imageVector = icon, contentDescription = tab.label)
+            Icon(
+                imageVector = icon,
+                contentDescription = tab.label,
+                modifier = Modifier.size(20.dp)
+            )
         }
     } else {
-        Icon(imageVector = icon, contentDescription = tab.label)
+        Icon(
+            imageVector = icon,
+            contentDescription = tab.label,
+            modifier = Modifier.size(20.dp)
+        )
     }
 }

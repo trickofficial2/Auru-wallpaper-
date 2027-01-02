@@ -11,6 +11,7 @@ import com.example.data.local.AuraWallsDatabase
 import com.example.data.local.DownloadedWallpaperRepository
 import com.example.data.local.SavedWallpaperRepository
 import com.example.data.local.ThemePreferences
+import com.example.data.model.AuraWallsConfig
 import com.example.data.remote.WallpaperActions
 import com.example.data.remote.WallpaperApiRepository
 import okhttp3.ConnectionPool
@@ -19,25 +20,68 @@ import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
 class AppContainer(private val app: Application) {
-    val okHttpClient: OkHttpClient by lazy {
+    private val apiHttpClient: OkHttpClient by lazy {
         val dispatcher = Dispatcher().apply {
-            maxRequests = 48
-            maxRequestsPerHost = 12
+            maxRequests = 24
+            maxRequestsPerHost = 8
         }
         OkHttpClient.Builder()
             .dispatcher(dispatcher)
-            .connectionPool(ConnectionPool(12, 2, TimeUnit.MINUTES))
-            .connectTimeout(12, TimeUnit.SECONDS)
-            .readTimeout(24, TimeUnit.SECONDS)
+            .connectionPool(ConnectionPool(8, 2, TimeUnit.MINUTES))
+            .connectTimeout(7, TimeUnit.SECONDS)
+            .readTimeout(9, TimeUnit.SECONDS)
+            .callTimeout(12, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
             .retryOnConnectionFailure(true)
+            .addInterceptor { chain ->
+                val req = chain.request().newBuilder()
+                    .header("User-Agent", AuraWallsConfig.USER_AGENT)
+                    .build()
+                chain.proceed(req)
+            }
             .build()
     }
 
     private val imageHttpClient: OkHttpClient by lazy {
-        okHttpClient.newBuilder()
+        val dispatcher = Dispatcher().apply {
+            maxRequests = 40
+            maxRequestsPerHost = 10
+        }
+        OkHttpClient.Builder()
+            .dispatcher(dispatcher)
+            .connectionPool(ConnectionPool(12, 2, TimeUnit.MINUTES))
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(12, TimeUnit.SECONDS)
+            .callTimeout(18, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .retryOnConnectionFailure(true)
             .addInterceptor { chain ->
                 val req = chain.request().newBuilder()
-                    .header("User-Agent", "AuraWallsAndroid/1.0")
+                    .header("User-Agent", AuraWallsConfig.USER_AGENT)
+                    .build()
+                chain.proceed(req)
+            }
+            .build()
+    }
+
+    private val downloadHttpClient: OkHttpClient by lazy {
+        val dispatcher = Dispatcher().apply {
+            maxRequests = 12
+            maxRequestsPerHost = 4
+        }
+        OkHttpClient.Builder()
+            .dispatcher(dispatcher)
+            .connectionPool(ConnectionPool(6, 2, TimeUnit.MINUTES))
+            .connectTimeout(12, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .retryOnConnectionFailure(true)
+            .addInterceptor { chain ->
+                val req = chain.request().newBuilder()
+                    .header("User-Agent", AuraWallsConfig.USER_AGENT)
                     .build()
                 chain.proceed(req)
             }
@@ -57,12 +101,14 @@ class AppContainer(private val app: Application) {
     }
 
     val apiRepository: WallpaperApiRepository by lazy {
-        WallpaperApiRepository(okHttpClient)
+        WallpaperApiRepository(apiHttpClient, app.filesDir)
     }
 
     val wallpaperActions: WallpaperActions by lazy {
-        WallpaperActions(app.applicationContext, okHttpClient)
+        WallpaperActions(app.applicationContext, downloadHttpClient)
     }
+
+    val imageLoader: ImageLoader by lazy { buildImageLoader() }
 
     val themePreferences: ThemePreferences by lazy {
         ThemePreferences(app.applicationContext)
@@ -72,14 +118,14 @@ class AppContainer(private val app: Application) {
         .okHttpClient(imageHttpClient)
         .memoryCache {
             MemoryCache.Builder(app)
-                .maxSizePercent(0.25)
+                .maxSizePercent(0.28)
                 .strongReferencesEnabled(true)
                 .build()
         }
         .diskCache {
             DiskCache.Builder()
-                .directory(app.cacheDir.resolve("aurawalls_image_cache"))
-                .maxSizeBytes(150L * 1024L * 1024L)
+                .directory(app.cacheDir.resolve("pixelle_image_cache"))
+                .maxSizeBytes(180L * 1024L * 1024L)
                 .build()
         }
         .memoryCachePolicy(CachePolicy.ENABLED)
@@ -87,7 +133,7 @@ class AppContainer(private val app: Application) {
         .respectCacheHeaders(false)
         .allowHardware(true)
         .allowRgb565(true)
-        .crossfade(180)
+        .crossfade(140)
         .build()
 }
 
@@ -101,5 +147,5 @@ class AuraWallsApp : Application(), ImageLoaderFactory {
         AdMobManager.initialize(this)
     }
 
-    override fun newImageLoader(): ImageLoader = container.buildImageLoader()
+    override fun newImageLoader(): ImageLoader = container.imageLoader
 }

@@ -46,9 +46,9 @@ fun SavedScreen(
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(columnCount),
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .testTag("saved_wallpaper_grid")
@@ -66,20 +66,20 @@ fun SavedScreen(
                 ) {
                     Column {
                         Text(
-                            text = "Saved Wallpapers",
+                            text = "Saved",
                             style = MaterialTheme.typography.headlineSmall,
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = "Stored offline on your device",
+                            text = "Your favorite wallpapers",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Text(
-                        text = "${savedItems.size} saved",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
+                        text = "${savedItems.size} items",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -90,12 +90,12 @@ fun SavedScreen(
                     span = { GridItemSpan(maxLineSpan) }
                 ) {
                     EmptyStateView(
-                        title = "No Saved Wallpapers Yet",
-                        subtitle = "Tap the heart icon on any wallpaper or logo to keep it in your offline collection.",
+                        title = "No Saved Wallpapers",
+                        subtitle = "Tap the heart icon on any wallpaper to keep it here for quick access.",
                         icon = Icons.Rounded.FavoriteBorder,
-                        actionLabel = "Explore Wallpapers",
+                        actionLabel = "Browse Home",
                         onActionClick = onExploreClick,
-                        modifier = Modifier.padding(top = 12.dp)
+                        modifier = Modifier.padding(top = 8.dp)
                     )
                 }
             } else {
@@ -106,7 +106,7 @@ fun SavedScreen(
                 ) { index, item ->
                     WallpaperCard(
                         item = item,
-                        aspectRatio = if (item.isPortrait) 9f / 15f else 3f / 4f,
+                        aspectRatio = if (item.isPortrait) 9f / 15f else 3f / 4.2f,
                         isSaved = true,
                         isDownloaded = item.id in downloadedIds,
                         downloadProgress = activeDownloads[item.id],

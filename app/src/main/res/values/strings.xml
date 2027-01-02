@@ -1,9 +1,14 @@
 <resources>
-    <string name="app_name">AuraWalls</string>
-    <string name="app_tagline">HD Wallpapers &amp; Logos</string>
-    <string name="search_placeholder">Search wallpapers or brand logos</string>
+    <string name="app_name">Pixelle Wallpaper</string>
+    <string name="app_tagline">Curated HD &amp; AMOLED</string>
+    <string name="search_placeholder">Search wallpapers…</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_saved">Saved</string>
+    <string name="nav_download">Download</string>
+    <string name="action_save">Save</string>
     <string name="action_saved">Saved</string>
     <string name="action_download">Download</string>
+    <string name="action_save_to_gallery">Save to Gallery</string>
     <string name="action_set_wallpaper">Set Wallpaper</string>
     <string name="action_share">Share</string>
     <string name="action_community">Community</string>

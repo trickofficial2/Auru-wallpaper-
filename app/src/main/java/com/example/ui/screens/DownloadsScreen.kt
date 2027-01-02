@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BarChart
@@ -86,9 +85,9 @@ import java.util.Locale
 private enum class DownloadsViewMode { LIST, GRID }
 
 private enum class DownloadsSort(val label: String) {
-    DATE_NEWEST("Newest Date"),
-    DATE_OLDEST("Oldest Date"),
-    SIZE_LARGEST("Largest Size"),
+    DATE_NEWEST("Newest"),
+    DATE_OLDEST("Oldest"),
+    SIZE_LARGEST("Largest"),
     NAME_AZ("Name A-Z")
 }
 
@@ -117,12 +116,11 @@ fun DownloadsScreen(
     var viewMode by rememberSaveable { mutableStateOf(DownloadsViewMode.LIST) }
     var sortOption by rememberSaveable { mutableStateOf(DownloadsSort.DATE_NEWEST) }
     var timeFilter by rememberSaveable { mutableStateOf(DownloadsTimeFilter.ALL) }
-    var showGraph by rememberSaveable { mutableStateOf(true) }
+    var showGraph by rememberSaveable { mutableStateOf(false) }
 
     var applyDialogItem by remember { mutableStateOf<WallpaperItem?>(null) }
     var deleteDialogItem by remember { mutableStateOf<DownloadedWallpaper?>(null) }
 
-    // Apply time filter and date/size/name sorting
     val filteredItems = remember(downloadedItems, timeFilter, sortOption) {
         val now = System.currentTimeMillis()
         val startOfToday = Calendar.getInstance().apply {
@@ -162,16 +160,15 @@ fun DownloadsScreen(
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(gridCols),
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier
                 .fillMaxSize()
                 .testTag("downloads_manager_list")
         ) {
-            // Header with List / Grid / Graph toggles
             item(key = "downloads_header", span = { GridItemSpan(maxLineSpan) }) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -179,18 +176,17 @@ fun DownloadsScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Download Manager",
+                                text = "Download",
                                 style = MaterialTheme.typography.headlineSmall,
                                 color = MaterialTheme.colorScheme.onBackground
                             )
                             Text(
-                                text = "${filteredItems.size} of ${downloadedItems.size} offline • Tap to preview",
+                                text = "${filteredItems.size} of ${downloadedItems.size} offline",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
 
-                        // Compact accessible toggle bar (Graph + List/Grid)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (downloadedItems.isNotEmpty()) {
                                 IconButton(
@@ -199,10 +195,10 @@ fun DownloadsScreen(
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(36.dp)
-                                            .clip(CircleShape)
+                                            .size(32.dp)
+                                            .clip(RoundedCornerShape(8.dp))
                                             .background(
-                                                if (showGraph) MaterialTheme.colorScheme.primaryContainer
+                                                if (showGraph) MaterialTheme.colorScheme.secondaryContainer
                                                 else MaterialTheme.colorScheme.surfaceVariant
                                             ),
                                         contentAlignment = Alignment.Center
@@ -210,8 +206,8 @@ fun DownloadsScreen(
                                         Icon(
                                             imageVector = Icons.Rounded.BarChart,
                                             contentDescription = "Toggle activity graph",
-                                            tint = if (showGraph) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(20.dp)
+                                            tint = if (showGraph) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp)
                                         )
                                     }
                                 }
@@ -229,9 +225,9 @@ fun DownloadsScreen(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primaryContainer),
+                                        .size(32.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -240,78 +236,51 @@ fun DownloadsScreen(
                                         } else {
                                             Icons.Rounded.ViewAgenda
                                         },
-                                        contentDescription = if (viewMode == DownloadsViewMode.LIST) "Switch to grid view" else "Switch to list view",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp)
+                                        contentDescription = if (viewMode == DownloadsViewMode.LIST) "Switch to grid" else "Switch to list",
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 }
                             }
                         }
                     }
 
-                    // 7-Day Activity Bar Graph + Storage Summary Card
                     if (showGraph && downloadedItems.isNotEmpty()) {
                         DownloadsActivityGraphCard(items = downloadedItems)
                     }
 
-                    // Time Filter Chips (All Time / Today / Last 24h / Last 7 Days)
                     if (downloadedItems.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                item {
-                                    Box(
-                                        modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .padding(end = 2.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Schedule,
-                                            contentDescription = "Time filter",
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                                items(DownloadsTimeFilter.entries, key = { it.name }) { tf ->
-                                    FilterChipPill(
-                                        label = tf.label,
-                                        selected = timeFilter == tf,
-                                        testTag = "dl_time_${tf.name.lowercase()}",
-                                        onClick = { timeFilter = tf }
-                                    )
-                                }
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            items(DownloadsTimeFilter.entries, key = { it.name }) { tf ->
+                                CompactFilterChip(
+                                    label = tf.label,
+                                    selected = timeFilter == tf,
+                                    testTag = "dl_time_${tf.name.lowercase()}",
+                                    onClick = { timeFilter = tf }
+                                )
                             }
-
-                            // Sort Chips (Date Newest / Date Oldest / Largest Size / Name)
-                            LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                items(DownloadsSort.entries, key = { it.name }) { s ->
-                                    FilterChipPill(
-                                        label = s.label,
-                                        selected = sortOption == s,
-                                        testTag = "dl_sort_${s.name.lowercase()}",
-                                        onClick = { sortOption = s }
-                                    )
-                                }
+                            items(DownloadsSort.entries, key = { it.name }) { s ->
+                                CompactFilterChip(
+                                    label = s.label,
+                                    selected = sortOption == s,
+                                    testTag = "dl_sort_${s.name.lowercase()}",
+                                    onClick = { sortOption = s }
+                                )
                             }
                         }
                     }
                 }
             }
 
-            // Active Downloads Section with Live Progress %
             if (activeList.isNotEmpty()) {
                 item(key = "active_header", span = { GridItemSpan(maxLineSpan) }) {
                     Text(
                         text = "Downloading (${activeList.size})",
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.secondary,
                         modifier = Modifier.padding(top = 4.dp)
                     )
                 }
@@ -325,21 +294,7 @@ fun DownloadsScreen(
                 }
             }
 
-            // Completed Offline Library
             if (filteredItems.isNotEmpty()) {
-                item(key = "completed_header", span = { GridItemSpan(maxLineSpan) }) {
-                    Text(
-                        text = if (viewMode == DownloadsViewMode.GRID) {
-                            "Offline Grid (${filteredItems.size})"
-                        } else {
-                            "Offline List (${filteredItems.size})"
-                        },
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                }
-
                 itemsIndexed(
                     items = filteredItems,
                     key = { _, item -> item.id }
@@ -369,8 +324,8 @@ fun DownloadsScreen(
             } else if (downloadedItems.isNotEmpty()) {
                 item(key = "filter_empty", span = { GridItemSpan(maxLineSpan) }) {
                     EmptyStateView(
-                        title = "No Matches for This Filter",
-                        subtitle = "Try switching the time filter back to All Time to see all downloaded wallpapers.",
+                        title = "No Matches",
+                        subtitle = "Switch time filter back to All Time to view all offline wallpapers.",
                         icon = Icons.Rounded.Schedule,
                         actionLabel = "Show All",
                         onActionClick = { timeFilter = DownloadsTimeFilter.ALL },
@@ -381,24 +336,23 @@ fun DownloadsScreen(
                 item(key = "downloads_empty", span = { GridItemSpan(maxLineSpan) }) {
                     EmptyStateView(
                         title = "No Downloads Yet",
-                        subtitle = "Download any wallpaper to keep it offline inside the app, view live progress here, apply it offline, or save it to your Gallery.",
+                        subtitle = "Download wallpapers to view them offline, save to Gallery, or set directly as wallpaper.",
                         icon = Icons.Rounded.DownloadDone,
-                        actionLabel = "Explore Wallpapers",
+                        actionLabel = "Browse Home",
                         onActionClick = onExploreClick,
-                        modifier = Modifier.padding(top = 12.dp)
+                        modifier = Modifier.padding(top = 8.dp)
                     )
                 }
             }
         }
     }
 
-    // Apply Offline Wallpaper Dialog
     applyDialogItem?.let { item ->
         AlertDialog(
             onDismissRequest = { applyDialogItem = null },
-            title = { Text("Set Offline Wallpaper", style = MaterialTheme.typography.titleLarge) },
+            title = { Text("Set Wallpaper", style = MaterialTheme.typography.titleLarge) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     OfflineApplyTargetRow(
                         label = WallpaperTarget.HOME.label,
                         icon = Icons.Rounded.Smartphone,
@@ -434,14 +388,13 @@ fun DownloadsScreen(
         )
     }
 
-    // Confirm Delete Dialog
     deleteDialogItem?.let { item ->
         AlertDialog(
             onDismissRequest = { deleteDialogItem = null },
             title = { Text("Delete Download?", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Text(
-                    text = "Remove \"${item.title}\" from the app's offline downloads? Any copy already saved to your Gallery will remain.",
+                    text = "Remove \"${item.title}\" from offline downloads? Copies saved to Gallery will remain.",
                     style = MaterialTheme.typography.bodyMedium
                 )
             },
@@ -465,30 +418,30 @@ fun DownloadsScreen(
 }
 
 @Composable
-private fun FilterChipPill(
+private fun CompactFilterChip(
     label: String,
     selected: Boolean,
     testTag: String,
     onClick: () -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    Box(
+        contentAlignment = Alignment.Center,
         modifier = Modifier
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(50))
+            .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
             .testTag(testTag)
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = 14.dp)
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+            border = if (selected) null else BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline)
         ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
             )
         }
     }
@@ -518,9 +471,8 @@ private fun DownloadsActivityGraphCard(items: List<DownloadedWallpaper>) {
     }
     val maxCount = remember(dailyBuckets) { (dailyBuckets.maxOfOrNull { it.second } ?: 1).coerceAtLeast(1) }
 
-    val primaryColor = MaterialTheme.colorScheme.primary
+    val barColor = MaterialTheme.colorScheme.secondary
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
-
     val totalSizeText = remember(totalBytes) {
         when {
             totalBytes >= 1024L * 1024L -> String.format("%.1f MB", totalBytes / (1024.0 * 1024.0))
@@ -530,9 +482,9 @@ private fun DownloadsActivityGraphCard(items: List<DownloadedWallpaper>) {
     }
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("downloads_activity_graph")
@@ -540,67 +492,57 @@ private fun DownloadsActivityGraphCard(items: List<DownloadedWallpaper>) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = "7-Day Downloads Graph",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                Text("7-Day Activity", style = MaterialTheme.typography.titleSmall)
                 Text(
                     text = "$totalSizeText • $galleryCount in Gallery",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(64.dp)
+                    .height(50.dp)
             ) {
-                val barCount = dailyBuckets.size
-                val slotWidth = size.width / barCount
-                val barWidth = slotWidth * 0.48f
-                val maxHeight = size.height - 6.dp.toPx()
+                val slotWidth = size.width / dailyBuckets.size
+                val barWidth = slotWidth * 0.44f
+                val maxHeight = size.height - 4.dp.toPx()
 
                 dailyBuckets.forEachIndexed { index, (_, count) ->
                     val x = index * slotWidth + (slotWidth - barWidth) / 2f
-                    // Track background bar
                     drawRoundRect(
                         color = trackColor,
                         topLeft = Offset(x, 0f),
                         size = Size(barWidth, maxHeight),
-                        cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+                        cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
                     )
                     if (count > 0) {
-                        val h = (count.toFloat() / maxCount.toFloat()) * maxHeight
-                        val minH = h.coerceAtLeast(8.dp.toPx())
+                        val h = ((count.toFloat() / maxCount.toFloat()) * maxHeight).coerceAtLeast(6.dp.toPx())
                         drawRoundRect(
-                            color = primaryColor,
-                            topLeft = Offset(x, maxHeight - minH),
-                            size = Size(barWidth, minH),
-                            cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+                            color = barColor,
+                            topLeft = Offset(x, maxHeight - h),
+                            size = Size(barWidth, h),
+                            cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
                         )
                     }
                 }
             }
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceAround
             ) {
                 dailyBuckets.forEach { (label, count) ->
                     Text(
-                        text = if (count > 0) "$label ($count)" else label,
+                        text = if (count > 0) "$label·$count" else label,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (count > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (count > 0) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -614,31 +556,31 @@ private fun ActiveDownloadCard(progress: DownloadProgress) {
     val request = remember(progress.thumbUrl) {
         ImageRequest.Builder(context)
             .data(progress.thumbUrl)
-            .size(160, 160)
-            .crossfade(120)
+            .size(140, 140)
+            .crossfade(100)
             .build()
     }
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             AsyncImage(
                 model = request,
                 contentDescription = progress.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(8.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
             )
             Column(modifier = Modifier.weight(1f)) {
@@ -650,42 +592,41 @@ private fun ActiveDownloadCard(progress: DownloadProgress) {
                     Text(
                         text = progress.title,
                         style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = if (progress.percent != null) "${progress.percent}%" else "...",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
+                        text = progress.percent?.let { "$it%" } ?: "…",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.secondary
                     )
                 }
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 if (progress.percent != null) {
                     LinearProgressIndicator(
                         progress = { (progress.percent / 100f).coerceIn(0f, 1f) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(6.dp)),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.primaryContainer,
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(4.dp)),
+                        color = MaterialTheme.colorScheme.secondary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
                         strokeCap = StrokeCap.Round
                     )
                 } else {
                     LinearProgressIndicator(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(6.dp)),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.primaryContainer,
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(4.dp)),
+                        color = MaterialTheme.colorScheme.secondary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
                         strokeCap = StrokeCap.Round
                     )
                 }
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = formatBytesProgress(progress.bytesRead, progress.totalBytes),
                     style = MaterialTheme.typography.labelSmall,
@@ -711,43 +652,43 @@ private fun DownloadedWallpaperRowCard(
     val request = remember(item.localPath) {
         ImageRequest.Builder(context)
             .data(localFile)
-            .size(200, 260)
-            .crossfade(120)
+            .size(160, 210)
+            .crossfade(100)
             .build()
     }
     val dateLabel = remember(item.downloadedAt) { formatTimestamp(item.downloadedAt) }
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onOpenPreview)
             .testTag("downloaded_item_${item.id}")
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(10.dp),
+                .padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             AsyncImage(
                 model = request,
                 contentDescription = item.title,
                 contentScale = if (item.isLogo) ContentScale.Fit else ContentScale.Crop,
                 modifier = Modifier
-                    .width(64.dp)
-                    .height(84.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .width(52.dp)
+                    .height(68.dp)
+                    .clip(RoundedCornerShape(7.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
             )
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
                     text = item.title,
@@ -757,32 +698,20 @@ private fun DownloadedWallpaperRowCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${item.width} × ${item.height} • ${item.formattedSize}",
+                    text = "${item.width}×${item.height} • ${item.formattedSize}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
                     text = dateLabel,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                 )
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = if (item.savedToGallery) {
-                        MaterialTheme.colorScheme.secondaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.primaryContainer
-                    }
-                ) {
+                if (item.savedToGallery) {
                     Text(
-                        text = if (item.savedToGallery) "In Gallery" else "Offline Ready",
+                        text = "Saved to Gallery",
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (item.savedToGallery) {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        },
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        color = MaterialTheme.colorScheme.secondary
                     )
                 }
             }
@@ -795,16 +724,16 @@ private fun DownloadedWallpaperRowCard(
                 ) {
                     if (isSavingToGallery) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(16.dp),
                             strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.secondary
                         )
                     } else {
                         Icon(
                             imageVector = if (item.savedToGallery) Icons.Rounded.CheckCircle else Icons.Rounded.PhotoLibrary,
                             contentDescription = "Save to Gallery",
-                            tint = if (item.savedToGallery) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(21.dp)
+                            tint = if (item.savedToGallery) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                 }
@@ -817,16 +746,16 @@ private fun DownloadedWallpaperRowCard(
                     ) {
                         if (isApplying) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(16.dp),
                                 strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.secondary
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         } else {
                             Icon(
                                 imageVector = Icons.Rounded.Wallpaper,
-                                contentDescription = "Set Wallpaper offline",
+                                contentDescription = "Set Wallpaper",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(21.dp)
+                                modifier = Modifier.size(19.dp)
                             )
                         }
                     }
@@ -838,9 +767,9 @@ private fun DownloadedWallpaperRowCard(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = "Delete download",
+                        contentDescription = "Delete",
                         tint = MaterialTheme.colorScheme.tertiary,
-                        modifier = Modifier.size(21.dp)
+                        modifier = Modifier.size(19.dp)
                     )
                 }
             }
@@ -863,23 +792,22 @@ private fun DownloadedWallpaperGridCard(
     val request = remember(item.localPath) {
         ImageRequest.Builder(context)
             .data(localFile)
-            .size(420, 560)
-            .crossfade(120)
+            .size(380, 520)
+            .crossfade(100)
             .build()
     }
-    val dateLabel = remember(item.downloadedAt) { formatTimestamp(item.downloadedAt) }
     val scrim = remember {
-        Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)))
+        Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.68f)))
     }
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(10.dp),
         color = if (item.isLogo) Color.White else MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline),
         modifier = Modifier
             .fillMaxWidth()
-            .aspectRatio(if (item.isLogo) 1f else 3f / 4f)
-            .clip(RoundedCornerShape(18.dp))
+            .aspectRatio(if (item.isLogo) 1f else 3f / 4.2f)
+            .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onOpenPreview)
             .testTag("downloaded_grid_item_${item.id}")
     ) {
@@ -888,72 +816,58 @@ private fun DownloadedWallpaperGridCard(
                 model = request,
                 contentDescription = item.title,
                 contentScale = if (item.isLogo) ContentScale.Fit else ContentScale.Crop,
-                modifier = if (item.isLogo) Modifier.fillMaxSize().padding(18.dp) else Modifier.fillMaxSize()
+                modifier = if (item.isLogo) Modifier.fillMaxSize().padding(14.dp) else Modifier.fillMaxSize()
             )
 
-            // Top badge
             Surface(
-                shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                shape = RoundedCornerShape(4.dp),
+                color = Color.Black.copy(alpha = 0.48f),
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(8.dp)
+                    .padding(6.dp)
             ) {
                 Text(
                     text = if (item.savedToGallery) "Gallery" else item.formattedSize,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    color = Color.White,
+                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                 )
             }
 
-            // Bottom overlay with date + quick actions
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .background(scrim)
-                    .padding(start = 8.dp, end = 2.dp, top = 24.dp, bottom = 4.dp)
+                    .padding(start = 8.dp, end = 2.dp, top = 22.dp, bottom = 0.dp)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = item.title,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelSmall,
                         color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = dateLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.85f),
-                        maxLines = 1
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End
                     ) {
-                        IconButton(
-                            onClick = onSaveToGallery,
-                            enabled = !isSavingToGallery
-                        ) {
+                        IconButton(onClick = onSaveToGallery, enabled = !isSavingToGallery) {
                             Icon(
                                 imageVector = if (item.savedToGallery) Icons.Rounded.CheckCircle else Icons.Rounded.PhotoLibrary,
                                 contentDescription = "Save to Gallery",
                                 tint = Color.White,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                         }
                         if (!item.isLogo) {
-                            IconButton(
-                                onClick = onSetWallpaper,
-                                enabled = !isApplying
-                            ) {
+                            IconButton(onClick = onSetWallpaper, enabled = !isApplying) {
                                 Icon(
                                     imageVector = Icons.Rounded.Wallpaper,
-                                    contentDescription = "Set wallpaper",
+                                    contentDescription = "Set Wallpaper",
                                     tint = Color.White,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                         }
@@ -962,7 +876,7 @@ private fun DownloadedWallpaperGridCard(
                                 imageVector = Icons.Rounded.DeleteOutline,
                                 contentDescription = "Delete",
                                 tint = Color(0xFFFCA5A5),
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                         }
                     }
@@ -979,25 +893,25 @@ private fun OfflineApplyTargetRow(
     onClick: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 14.dp),
+                .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(18.dp)
             )
             Text(
                 text = label,

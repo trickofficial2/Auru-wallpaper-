@@ -23,19 +23,28 @@ object AdMobManager {
     private var isInitialized = false
 
     @Volatile
+    private var isInitializing = false
+
+    @Volatile
     private var isLoading = false
 
     private var interstitialAd: InterstitialAd? = null
 
     fun initialize(context: Context) {
-        if (isInitialized) return
+        if (isInitialized || isInitializing) return
+        isInitializing = true
         val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
-            MobileAds.initialize(appContext) {
-                isInitialized = true
-                CoroutineScope(Dispatchers.Main).launch {
-                    preloadInterstitial(appContext)
+            try {
+                MobileAds.initialize(appContext) {
+                    isInitialized = true
+                    isInitializing = false
+                    CoroutineScope(Dispatchers.Main).launch {
+                        preloadInterstitial(appContext)
+                    }
                 }
+            } catch (_: Throwable) {
+                isInitializing = false
             }
         }
     }
@@ -44,24 +53,28 @@ object AdMobManager {
         if (isLoading || interstitialAd != null) return
         isLoading = true
         val appContext = context.applicationContext
-        val request = AdRequest.Builder().build()
+        try {
+            val request = AdRequest.Builder().build()
+            InterstitialAd.load(
+                appContext,
+                AuraWallsConfig.ADMOB_INTERSTITIAL_UNIT_ID,
+                request,
+                object : InterstitialAdLoadCallback() {
+                    override fun onAdLoaded(ad: InterstitialAd) {
+                        interstitialAd = ad
+                        isLoading = false
+                    }
 
-        InterstitialAd.load(
-            appContext,
-            AuraWallsConfig.ADMOB_INTERSTITIAL_UNIT_ID,
-            request,
-            object : InterstitialAdLoadCallback() {
-                override fun onAdLoaded(ad: InterstitialAd) {
-                    interstitialAd = ad
-                    isLoading = false
+                    override fun onAdFailedToLoad(error: LoadAdError) {
+                        interstitialAd = null
+                        isLoading = false
+                    }
                 }
-
-                override fun onAdFailedToLoad(error: LoadAdError) {
-                    interstitialAd = null
-                    isLoading = false
-                }
-            }
-        )
+            )
+        } catch (_: Throwable) {
+            interstitialAd = null
+            isLoading = false
+        }
     }
 
     fun showInterstitialIfReady(
@@ -77,17 +90,22 @@ object AdMobManager {
         }
 
         interstitialAd = null
-        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
-            override fun onAdDismissedFullScreenContent() {
-                preloadInterstitial(context)
-                onComplete()
-            }
+        try {
+            ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+                override fun onAdDismissedFullScreenContent() {
+                    preloadInterstitial(context)
+                    onComplete()
+                }
 
-            override fun onAdFailedToShowFullScreenContent(adError: AdError) {
-                preloadInterstitial(context)
-                onComplete()
+                override fun onAdFailedToShowFullScreenContent(adError: AdError) {
+                    preloadInterstitial(context)
+                    onComplete()
+                }
             }
+            ad.show(activity)
+        } catch (_: Throwable) {
+            preloadInterstitial(context)
+            onComplete()
         }
-        ad.show(activity)
     }
 }
